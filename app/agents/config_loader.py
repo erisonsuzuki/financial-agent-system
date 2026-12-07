@@ -12,6 +12,9 @@ def load_config(agent_name: str, base_path: Optional[Path] = None) -> dict:
     if base_path is None:
         base_path = Path(__file__).parent
 
+    if re.fullmatch(r"[A-Za-z0-9_]+", agent_name) is None:
+        raise FileNotFoundError("Invalid agent name")
+
     config_path = base_path / "configs" / f"{agent_name}.yaml"
     
     if not config_path.is_file():

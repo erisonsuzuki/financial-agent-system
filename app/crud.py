@@ -32,6 +32,7 @@ from app.repositories.transaction_repository import (
     update_transaction,
 )
 from app.repositories.user_repository import (
+    complete_password_setup,
     consume_magic_link_token,
     count_recent_magic_link_requests,
     create_magic_link_token,
@@ -56,6 +57,7 @@ __all__ = [
     "get_or_create_default_portfolio",
     "get_or_create_legacy_portfolio",
     "set_user_password",
+    "complete_password_setup",
     "create_magic_link_token",
     "count_recent_magic_link_requests",
     "get_magic_link_token_by_hash",

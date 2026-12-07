@@ -57,7 +57,7 @@ Before running the application, copy `.env.sample` to `.env` and fill in the val
 * `MAIN_MODEL`: Primary model to use (e.g., `openai/gpt-oss-120b`).
 * `FALLBACK_MODEL`: Fallback model used after transient failures (e.g., `openai/gpt-oss-20b`).
 * `GROQ_API_KEY`: Your Groq API key.
-* `JWT_SECRET_KEY`: Secret used to sign API access tokens.
+* `JWT_SECRET_KEY`: Random secret of at least 32 bytes used to sign API access tokens. Generate it with `python -c "import secrets; print(secrets.token_hex(32))"`. Replacing the secret invalidates existing sessions.
 * `UI_BASE_URL`: Public base URL of the web app used to build magic-link callbacks (e.g., `http://localhost:3000`).
 * `SMTP_SERVER`: SMTP relay host (Brevo: `smtp-relay.brevo.com`).
 * `SMTP_PORT`: SMTP relay port (Brevo: `587`).

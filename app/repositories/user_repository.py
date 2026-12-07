@@ -4,7 +4,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app import models
-from app.security import get_pending_password_placeholder
+from app.security import get_pending_password_placeholder, has_usable_password
 
 
 def get_user(db: Session, user_id: int) -> models.User | None:
@@ -134,3 +134,39 @@ def mark_magic_link_setup_used(db: Session, token: models.MagicLinkToken) -> mod
     db.commit()
     db.refresh(token)
     return token
+
+
+def complete_password_setup(
+    db: Session, user: models.User, token_id: int, password_hash: str
+) -> bool:
+    previous_hash = user.password_hash
+    if has_usable_password(previous_hash):
+        return False
+
+    now = datetime.now(timezone.utc)
+    claimed = (
+        db.query(models.MagicLinkToken)
+        .filter(
+            models.MagicLinkToken.id == token_id,
+            models.MagicLinkToken.email == user.email,
+            models.MagicLinkToken.purpose == "register",
+            models.MagicLinkToken.used_at.is_not(None),
+            models.MagicLinkToken.expires_at >= now,
+            models.MagicLinkToken.setup_used.is_(False),
+        )
+        .update({models.MagicLinkToken.setup_used: True}, synchronize_session=False)
+    )
+    if claimed != 1:
+        db.rollback()
+        return False
+
+    updated = (
+        db.query(models.User)
+        .filter(models.User.id == user.id, models.User.password_hash == previous_hash)
+        .update({models.User.password_hash: password_hash}, synchronize_session=False)
+    )
+    if updated != 1:
+        db.rollback()
+        return False
+    db.commit()
+    return True

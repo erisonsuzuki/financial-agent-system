@@ -88,7 +88,7 @@ def create_agent_executor(
         model=llm,
         tools=available_tools,
         system_prompt=config.get("prompt_template", "You are a helpful assistant."),
-        debug=True,
+        debug=False,
     )
 
     return agent
