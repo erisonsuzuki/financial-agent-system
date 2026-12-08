@@ -112,3 +112,31 @@ def test_password_setup_issues_an_access_token_only_on_completion(client, db_ses
     assert client.post(
         "/auth/register/magic-link/set-password", json=payload
     ).status_code == status.HTTP_401_UNAUTHORIZED
+
+
+def test_password_setup_rolls_back_token_claim_when_password_update_loses_race(db_session):
+    email = "setup-rollback@example.com"
+    pending_user = crud.create_user_without_password(db_session, email)
+    user_id = pending_user.id
+    db_session.expunge(pending_user)
+
+    token = crud.create_magic_link_token(
+        db_session,
+        email=email,
+        token_hash=hash_magic_token("test-setup-rollback"),
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=15),
+    )
+    crud.consume_magic_link_token(db_session, token)
+    token_id = token.id
+
+    # Keep the detached snapshot pending while another setup saves its password.
+    winning_hash = get_password_hash("winning-password")
+    current_user = crud.get_user(db_session, user_id)
+    crud.set_user_password(db_session, current_user, winning_hash)
+
+    assert not crud.complete_password_setup(
+        db_session, pending_user, token_id, get_password_hash("stale-password")
+    )
+    db_session.refresh(token)
+    assert token.setup_used is False
+    assert crud.get_user(db_session, user_id).password_hash == winning_hash
