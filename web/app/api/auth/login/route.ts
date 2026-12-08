@@ -8,7 +8,7 @@ export async function POST(request: NextRequest) {
     body: JSON.stringify(payload),
   });
 
-  const response = NextResponse.json(data);
+  const response = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   response.cookies.set("fas_token", data.access_token, {
     httpOnly: true,
     sameSite: "lax",

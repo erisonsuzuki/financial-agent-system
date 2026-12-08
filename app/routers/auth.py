@@ -9,6 +9,7 @@ from app import models
 from app.database import get_db
 from app.security import (
     verify_password,
+    PASSWORD_SETUP_TOKEN_PURPOSE,
     get_password_hash,
     create_access_token,
     decode_token,
@@ -116,7 +117,7 @@ def consume_magic_link(payload: MagicLinkConsumeRequest, db: Session = Depends(g
     if not has_usable_password(user.password_hash):
         setup_expire_minutes = int(os.getenv("MAGIC_LINK_SETUP_EXPIRE_MINUTES", "10"))
         setup_token = create_access_token(
-            {"sub": str(user.id), "purpose": "password_setup", "mli": token.id},
+            {"sub": str(user.id), "purpose": PASSWORD_SETUP_TOKEN_PURPOSE, "mli": token.id},
             expires_delta=timedelta(minutes=setup_expire_minutes),
         )
         return MagicLinkConsumeResponse(requires_password_setup=True, setup_token=setup_token)
@@ -131,19 +132,21 @@ def set_password_from_magic_link(payload: SetPasswordRequest, db: Session = Depe
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password must be at least 8 characters")
 
     claims = decode_token(payload.setup_token)
-    if claims.get("purpose") != "password_setup":
+    if claims.get("purpose") != PASSWORD_SETUP_TOKEN_PURPOSE:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid setup token")
 
     user_id = claims.get("sub")
     token_id = claims.get("mli")
-    if not user_id or not token_id:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid setup token")
+    try:
+        user_id, token_id = int(user_id), int(token_id)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid setup token") from None
 
-    user = crud.get_user(db, int(user_id))
+    user = crud.get_user(db, user_id)
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid setup token")
 
-    token = db.query(models.MagicLinkToken).filter(models.MagicLinkToken.id == int(token_id)).first()
+    token = db.query(models.MagicLinkToken).filter(models.MagicLinkToken.id == token_id).first()
     if not token or token.setup_used:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid setup token")
 
@@ -157,7 +160,7 @@ def set_password_from_magic_link(payload: SetPasswordRequest, db: Session = Depe
     if has_usable_password(user.password_hash):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password already configured")
 
-    crud.set_user_password(db, user=user, password_hash=get_password_hash(payload.password))
-    crud.mark_magic_link_setup_used(db, token)
-    access_token = create_access_token({"sub": str(user.id)})
+    if not crud.complete_password_setup(db, user, token_id, get_password_hash(payload.password)):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid setup token")
+    access_token = create_access_token({"sub": str(user_id)})
     return TokenResponse(access_token=access_token)

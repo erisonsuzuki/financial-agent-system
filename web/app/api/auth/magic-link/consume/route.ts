@@ -4,7 +4,6 @@ import { fastapiFetch } from "@/app/lib/fas-api";
 interface ConsumeResponse {
   requires_password_setup: boolean;
   access_token?: string;
-  token_type?: string;
   setup_token?: string;
 }
 
@@ -15,7 +14,10 @@ export async function POST(request: NextRequest) {
     body: JSON.stringify(payload),
   });
 
-  const response = NextResponse.json(data);
+  const response = NextResponse.json(
+    { requires_password_setup: data.requires_password_setup },
+    { headers: { "Cache-Control": "no-store" } },
+  );
   if (data.requires_password_setup && data.setup_token) {
     response.cookies.set("fas_setup_token", data.setup_token, {
       httpOnly: true,

@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     }),
   });
 
-  const response = NextResponse.json({ ok: true });
+  const response = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   response.cookies.delete("fas_setup_token");
   response.cookies.set("fas_token", data.access_token, {
     httpOnly: true,
