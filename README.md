@@ -39,7 +39,7 @@ graph TD
 8.  The action log records only the names of tools that completed execution.
 
 ## Tech Stack
-- **Language:** Python 3.11+
+- **Language:** Python 3.11.5+
 - **Frameworks:** FastAPI (backend) + Next.js 15 (App Router frontend)
 - **Database:** PostgreSQL
 - **Containerization:** Docker
